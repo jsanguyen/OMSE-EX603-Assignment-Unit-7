@@ -1,0 +1,63 @@
+-- Report A, BEFORE (original query, starting indexes)
+-- Captured 2026-11-29 20:09 on ex603_data (PostgreSQL 14.24), plays = 3,000,226 rows.
+-- Warm cache: the query was run once before this EXPLAIN.
+-- Indexes on plays at capture time:
+--   CREATE INDEX idx_plays_played_at ON public.plays USING btree (played_at)
+--   CREATE UNIQUE INDEX plays_pkey ON public.plays USING btree (play_id)
+
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT s.song_id, s.title, COUNT(*) AS play_count
+FROM   plays p
+JOIN   songs s ON s.song_id = p.track_id
+WHERE  p.user_id = 1
+  AND  p.played_at >= '2025-01-01'
+  AND  p.played_at <  '2026-01-01'
+GROUP  BY s.song_id, s.title
+ORDER  BY play_count DESC, s.song_id ASC
+LIMIT  20;
+
+                                                                                                   QUERY PLAN                                                                                                   
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=45315.80..45315.85 rows=20 width=158) (actual time=104.938..125.322 rows=20 loops=1)
+   Buffers: shared hit=15518 read=6469
+   ->  Sort  (cost=45315.80..45316.85 rows=420 width=158) (actual time=104.937..125.319 rows=20 loops=1)
+         Sort Key: (count(*)) DESC, s.song_id
+         Sort Method: quicksort  Memory: 27kB
+         Buffers: shared hit=15518 read=6469
+         ->  Finalize GroupAggregate  (cost=45114.93..45304.62 rows=420 width=158) (actual time=104.288..125.288 rows=27 loops=1)
+               Group Key: s.song_id
+               Buffers: shared hit=15515 read=6469
+               ->  Gather Merge  (cost=45114.93..45296.22 rows=840 width=158) (actual time=104.229..125.268 rows=81 loops=1)
+                     Workers Planned: 2
+                     Workers Launched: 2
+                     Buffers: shared hit=15515 read=6469
+                     ->  Partial GroupAggregate  (cost=44114.90..44199.24 rows=420 width=158) (actual time=81.193..81.692 rows=27 loops=3)
+                           Group Key: s.song_id
+                           Buffers: shared hit=15515 read=6469
+                           ->  Merge Join  (cost=44114.90..44175.53 rows=3902 width=150) (actual time=81.113..81.530 rows=3378 loops=3)
+                                 Merge Cond: (p.track_id = s.song_id)
+                                 Buffers: shared hit=15515 read=6469
+                                 ->  Sort  (cost=44082.40..44092.16 rows=3902 width=4) (actual time=80.577..80.717 rows=3378 loops=3)
+                                       Sort Key: p.track_id
+                                       Sort Method: quicksort  Memory: 389kB
+                                       Buffers: shared hit=15512 read=6469
+                                       Worker 0:  Sort Method: quicksort  Memory: 239kB
+                                       Worker 1:  Sort Method: quicksort  Memory: 233kB
+                                       ->  Parallel Seq Scan on plays p  (cost=0.00..43849.65 rows=3902 width=4) (actual time=0.547..79.941 rows=3378 loops=3)
+                                             Filter: ((played_at >= '2025-01-01 00:00:00'::timestamp without time zone) AND (played_at < '2026-01-01 00:00:00'::timestamp without time zone) AND (user_id = 1))
+                                             Rows Removed by Filter: 996697
+                                             Buffers: shared hit=15504 read=6469
+                                 ->  Sort  (cost=32.50..33.55 rows=420 width=150) (actual time=0.533..0.534 rows=27 loops=3)
+                                       Sort Key: s.song_id
+                                       Sort Method: quicksort  Memory: 26kB
+                                       Buffers: shared hit=3
+                                       Worker 0:  Sort Method: quicksort  Memory: 26kB
+                                       Worker 1:  Sort Method: quicksort  Memory: 26kB
+                                       ->  Seq Scan on songs s  (cost=0.00..14.20 rows=420 width=150) (actual time=0.520..0.522 rows=27 loops=3)
+                                             Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=164
+ Planning Time: 2.916 ms
+ Execution Time: 125.467 ms
+(41 rows)
+

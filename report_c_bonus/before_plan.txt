@@ -1,0 +1,39 @@
+-- Report C, BEFORE (original query, starting indexes)
+-- Captured 2026-11-29 20:09 on ex603_data (PostgreSQL 14.24), plays = 3,000,226 rows.
+-- Warm cache: the query was run once before this EXPLAIN.
+-- Indexes on plays at capture time:
+--   CREATE INDEX idx_plays_played_at ON public.plays USING btree (played_at)
+--   CREATE UNIQUE INDEX plays_pkey ON public.plays USING btree (play_id)
+
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT p.played_at, s.title
+FROM   plays p
+JOIN   songs s ON s.song_id = p.track_id
+WHERE  p.user_id = 1
+ORDER  BY p.played_at DESC
+LIMIT  50;
+
+                                                                          QUERY PLAN                                                                          
+--------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.59..460.31 rows=50 width=154) (actual time=0.836..12.685 rows=50 loops=1)
+   Buffers: shared hit=7667
+   ->  Nested Loop  (cost=0.59..173785.84 rows=18901 width=154) (actual time=0.835..12.680 rows=50 loops=1)
+         Buffers: shared hit=7667
+         ->  Index Scan Backward using idx_plays_played_at on plays p  (cost=0.43..173309.31 rows=18901 width=12) (actual time=0.814..12.611 rows=50 loops=1)
+               Filter: (user_id = 1)
+               Rows Removed by Filter: 7528
+               Buffers: shared hit=7621
+         ->  Memoize  (cost=0.16..0.18 rows=1 width=150) (actual time=0.001..0.001 rows=1 loops=50)
+               Cache Key: p.track_id
+               Cache Mode: logical
+               Hits: 27  Misses: 23  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+               Buffers: shared hit=46
+               ->  Index Scan using songs_pkey on songs s  (cost=0.15..0.17 rows=1 width=150) (actual time=0.001..0.001 rows=1 loops=23)
+                     Index Cond: (song_id = p.track_id)
+                     Buffers: shared hit=46
+ Planning:
+   Buffers: shared hit=201
+ Planning Time: 2.444 ms
+ Execution Time: 12.758 ms
+(20 rows)
+
